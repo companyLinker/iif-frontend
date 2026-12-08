@@ -237,20 +237,9 @@ const MemoizedInput = React.memo(({ name, initialValue, onValueChange }) => {
 });
 
 // ─── Main Component ───────────────────────────────────────────────────────────
-// Record history kept by the server on every document. Shown last, read-only,
+// Record history kept by the server on every document. Never shown to the user
 // and never offered for editing, formulas or the column pickers.
 const AUDIT_KEYS = ["CreatedDate", "ModifiedDate", "RecordUpdated"];
-const AUDIT_TITLES = {
-  CreatedDate: "Created Date",
-  ModifiedDate: "Modified Date",
-  RecordUpdated: "Record Updated",
-};
-const formatAudit = (key, value) => {
-  if (value === null || value === undefined || value === "") return ""; // older record: not recorded
-  if (key === "RecordUpdated") return value ? "Yes" : "No";
-  const at = moment(value);
-  return at.isValid() ? at.format("MM-DD-YYYY hh:mm:ss A") : String(value);
-};
 const omitAudit = (row) => {
   const out = {};
   Object.keys(row).forEach((key) => {
@@ -499,25 +488,14 @@ const IMUpload = () => {
   const columns = useMemo(() => {
     if (!data || data.length === 0) return [];
 
-    const allKeys = Object.keys(data[0]).filter((key) => key !== "_id");
+    const allKeys = Object.keys(data[0]).filter((key) => key !== "_id" && !AUDIT_KEYS.includes(key));
     const fixedOrder = ["StoreName", "Date", "State"];
     const sortedKeys = [
       ...fixedOrder.filter((key) => allKeys.includes(key)),
-      ...allKeys.filter((key) => !fixedOrder.includes(key) && !AUDIT_KEYS.includes(key)),
-      ...AUDIT_KEYS.filter((key) => allKeys.includes(key)),
+      ...allKeys.filter((key) => !fixedOrder.includes(key)),
     ];
 
     return sortedKeys.map((key) => {
-      if (AUDIT_KEYS.includes(key)) {
-        return {
-          title: AUDIT_TITLES[key],
-          dataIndex: key,
-          key,
-          width: key === "RecordUpdated" ? 130 : 190,
-          render: (value) => formatAudit(key, value),
-          sorter: (a, b) => String(a[key] ?? "").localeCompare(String(b[key] ?? "")),
-        };
-      }
       const column = {
         title: key,
         dataIndex: key,
@@ -699,7 +677,6 @@ const IMUpload = () => {
           startDate: formattedStartDate,
           endDate: formattedEndDate,
           brand: selectedBrand,
-          includeAudit: true, // created / modified date-time and "record updated"
         }),
         axios.get(`${import.meta.env.VITE_API_URL}/api/filter-options`, {
           params: { brand: selectedBrand },
